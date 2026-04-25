@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Chop Games Pro - Elite Suite</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=Playfair+Display:wght@700&display=swap');
+        :root {
+            --dark-deep: #0a0a0c;
+            --glass-bg: rgba(255, 255, 255, 0.03);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --accent-gold: #d4af37;
+            --accent-silver: #e2e8f0;
+        }
+        body {
+            background: radial-gradient(circle at top center, #1a1b26, var(--dark-deep));
+            color: var(--accent-silver);
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            margin: 0;
+            height: 100vh;
+            touch-action: manipulation;
+        }
+        .font-orbitron { font-family: 'Playfair Display', serif; letter-spacing: 1px; }
+
+        /* Premium Glassmorphism without neon */
+        .glass-panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border);
+            border-radius: 1.5rem;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+        }
+
+        .game-card {
+            transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+            background: rgba(255,255,255,0.02);
+            border: 1px solid rgba(255,255,255,0.04);
+        }
+        .game-card::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle at 50% 0%, rgba(255,255,255,0.1), transparent 70%);
+            opacity: 0;
+            transition: opacity 0.4s;
+        }
+        .game-card:hover::after { opacity: 1; }
+        .game-card:hover, .game-card:active {
+            transform: translateY(-6px);
+            border-color: rgba(255,255,255,0.15);
+            box-shadow: 0 15px 35px rgba(0,0,0,0.5);
+            background: rgba(255,255,255,0.05);
+        }
+
+        .hidden-scene { display: none !important; }
+        .fade-in { animation: fadeIn 0.5s ease-out forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Grids for untouched games */
+        .chess-grid { display: grid; grid-template-columns: repeat(8, minmax(28px, 50px)); grid-template-rows: repeat(8, minmax(28px, 50px)); border: 4px solid #1e1e30; margin: 0 auto; width: fit-content; }
+        .chess-sq { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: clamp(1.2rem, 4vw, 2rem); cursor: pointer; user-select: none; }
+        .sq-l { background-color: #e2e8f0; color: #1e293b; }
+        .sq-d { background-color: #475569; color: #f1f5f9; }
+        .sq-high { background-color: rgba(34, 211, 238, 0.6) !important; }
+        .sq-last { background-color: rgba(168, 85, 247, 0.4) !important; }
+
+        .btl-grid { display: grid; grid-template-columns: repeat(10, minmax(20px, 30px)); grid-template-rows: repeat(10, minmax(20px, 30px)); gap: 1px; background: #1e1e30; border: 2px solid #334155; width: fit-content; margin: 0 auto; }
+        .btl-sq { background: #0f172a; position: relative; cursor: pointer; transition: background 0.2s; }
+        .btl-sq.ship { background: #3b82f6; }
+        .btl-sq.hit { background: #ef4444 !important; }
+        .btl-sq.miss::after { content: '•'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #64748b; font-size: 1.5rem; line-height: 0; }
+        .btl-sq.preview { background: rgba(34, 211, 238, 0.6); }
+        .btl-sq.invalid { background: rgba(239, 68, 68, 0.6); }
+
+        .ttt-grid { display: grid; grid-template-columns: repeat(3, minmax(70px, 100px)); grid-template-rows: repeat(3, minmax(70px, 100px)); gap: 8px; margin: 0 auto; width: fit-content; }
+
+        .tetris-grid { display: grid; grid-template-columns: repeat(10, minmax(20px, 25px)); grid-template-rows: repeat(20, minmax(20px, 25px)); gap: 1px; background: #111; border: 2px solid #333; margin: 0 auto; width: fit-content;}
+        .tetris-cell { background: #000; border-radius: 2px;}
+
+        /* Canvas & General */
+        canvas { border-radius: 1rem; max-width: 100%; display: block; touch-action: none; background: #050508; box-shadow: 0 10px 30px rgba(0,0,0,0.6); }
+        .btn-mobile { padding: 12px 20px; font-weight: bold; border-radius: 8px; touch-action: manipulation; transition: transform 0.1s; border: 1px solid rgba(255,255,255,0.1); }
+        .btn-mobile:active { transform: scale(0.95); }
+
+        .bubble { border-radius: 50%; background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.8), rgba(0,210,255,0.4)); box-shadow: 0 0 10px rgba(0,210,255,0.2); cursor: pointer; transition: transform 0.2s, opacity 0.2s; touch-action: manipulation; }
+        .bubble.popped { transform: scale(1.5); opacity: 0; pointer-events: none; }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 10px; }
+
+        .elegant-button {
+            background: linear-gradient(180deg, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0.02) 100%);
+            border: 1px solid rgba(255,255,255,0.15);
+            color: white;
+        }
+        .elegant-button:hover { background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.3); }
+    </style>
+</head>
+<body class="flex flex-col h-screen">
+
+    <nav class="p-4 md:p-6 flex justify-between items-center z-50 bg-black/40 backdrop-blur-xl border-b border-white/5 shrink-0">
+        <div class="flex items-center gap-4">
+            <div class="w-10 h-10 bg-gradient-to-br from-gray-200 to-gray-500 rounded-lg flex items-center justify-center font-bold text-xl shadow-lg text-black border border-white/20">C</div>
+            <h1 class="text-xl md:text-2xl font-orbitron font-bold bg-gradient-to-r from-white to-gray-400 bg-clip-text text-transparent uppercase truncate">Chop Games Pro</h1>
+        </div>
+        <div id="stats-panel" class="hidden flex gap-4 md:gap-5 items-center glass-panel px-4 py-2 border-white/5">
+            <div class="flex flex-col items-end">
+                <span id="score-label" class="text-[10px] text-gray-400 uppercase tracking-widest">Счет</span>
+                <span id="game-score" class="font-bold text-white text-lg leading-none">0</span>
+            </div>
+            <button onclick="GameManager.backToLobby()" class="elegant-button px-4 py-2 rounded text-xs uppercase font-bold transition-colors">Меню</button>
+        </div>
+    </nav>
+
+    <main class="flex-1 overflow-y-auto p-4 md:p-8 relative">
+        <div id="lobby-scene" class="fade-in max-w-7xl mx-auto pb-10">
+            <div class="mb-8 md:mb-12 text-center mt-4">
+                <h2 class="text-3xl md:text-5xl font-orbitron font-bold mb-3 tracking-wider text-white">ИГРОВОЙ ЗАЛ</h2>
+                <p class="text-gray-400 text-sm md:text-base font-light tracking-wide">Выберите дисциплину для старта</p>
+            </div>
+            <div id="lobby-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6"></div>
+        </div>
+
+        <div id="game-scene" class="hidden-scene fade-in flex flex-col items-center justify-start md:justify-center min-h-full pb-10">
+            <div id="game-container" class="glass-panel p-4 md:p-8 shadow-2xl relative w-full max-w-5xl flex flex-col items-center overflow-hidden"></div>
+        </div>
+    </main>
+
+    <script>
+        const AudioFX = {
+            ctx: null,
+            init() { if(!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)(); },
+            play(freq, type = 'sine', duration = 0.1, vol = 0.1) {
+                try {
+                    this.init(); const osc = this.ctx.createOscillator(); const gain = this.ctx.createGain();
+                    osc.type = type; osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                    gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + duration);
+                    osc.connect(gain); gain.connect(this.ctx.destination);
+                    osc.start(); osc.stop(this.ctx.currentTime + duration);
+                } catch(e) {}
+            },
+            click() { this.play(600, 'sine', 0.05, 0.05); },
+            hit() { this.play(200, 'sawtooth', 0.1, 0.1); },
+            destroy() { this.play(100, 'square', 0.3, 0.2); setTimeout(()=>this.play(80, 'sawtooth', 0.4, 0.2), 100); },
+            win() { this.play(800, 'square', 0.2); setTimeout(() => this.play(1200, 'square', 0.3), 100); },
+            lose() { this.play(150, 'sawtooth', 0.5); },
+            pop() { this.play(800 + Math.random()*400, 'sine', 0.05, 0.05); },
+            shoot() { this.play(400, 'square', 0.05, 0.05); },
+            drop() { this.play(300, 'sine', 0.1, 0.1); }
+        };
+
+        const GameManager = {
+            activeGame: null, score: 0,
+            games: [
+                { id: 'catstack', title: 'Башня Котов', icon: '🐈', desc: 'Строй высоко!' },
+                { id: 'darts', title: 'Дартс Pro', icon: '🎯', desc: 'Меткий бросок' },
+                { id: 'carrace', title: 'Neon Racer', icon: '🏎️', desc: 'Гонка 2D' },
+                { id: 'chess', title: 'Шахматы', icon: '♟️', desc: 'Умный AI' },
+                { id: 'battleship', title: 'Морской бой', icon: '🚢', desc: 'Эпик битва PvP' },
+                { id: 'shooter', title: 'Galaxy Strike', icon: '🚀', desc: 'Космос' },
+                { id: 'hangman', title: 'Виселица', icon: '🪢', desc: 'Угадай слово' },
+                { id: 'tetris', title: 'Тетрис', icon: '🧱', desc: 'Легенда' },
+                { id: 'tictactoe', title: 'Крестики', icon: '❌', desc: 'Классика' },
+                { id: 'antistress', title: 'Антистресс', icon: '🧘', desc: 'Лопай пупырки' },
+                { id: 'memory', title: 'Память', icon: '🧠', desc: 'Найди пару' }
+            ],
+            init() {
+                const grid = document.getElementById('lobby-grid');
+                grid.innerHTML = this.games.map(g => `
+                    <div onclick="GameManager.startGame('${g.id}')" class="game-card flex flex-col items-center justify-center text-center p-6 rounded-2xl h-40 md:h-48">
+                        <div class="text-5xl md:text-6xl mb-3 drop-shadow-md">${g.icon}</div>
+                        <h3 class="text-sm md:text-lg font-orbitron font-bold text-white mb-1 leading-tight tracking-wide">${g.title}</h3>
+                        <p class="text-gray-400 text-[10px] md:text-xs font-medium uppercase tracking-wider hidden md:block">${g.desc}</p>
+                    </div>
+                `).join('');
+            },
+            startGame(id) {
+                AudioFX.click();
+                document.getElementById('lobby-scene').classList.add('hidden-scene');
+                document.getElementById('game-scene').classList.remove('hidden-scene');
+                document.getElementById('stats-panel').classList.remove('hidden');
+                const container = document.getElementById('game-container');
+                container.innerHTML = '';
+                this.updateScore(0);
+                if (this.activeGame && this.activeGame.destroy) this.activeGame.destroy();
+
+                const gamesMap = {
+                    'catstack': CatStackGame, 'darts': DartsGame, 'carrace': CarGame,
+                    'chess': ChessGame, 'battleship': BattleshipGame, 'shooter': SpaceShooterGame,
+                    'hangman': HangmanGame, 'tetris': TetrisGame, 'tictactoe': TicTacToeGame,
+                    'antistress': AntistressGame, 'memory': MemoryGame
+                };
+                if(gamesMap[id]) this.activeGame = new gamesMap[id](container);
+            },
+            backToLobby() {
+                AudioFX.click();
+                if (this.activeGame && this.activeGame.destroy) this.activeGame.destroy();
+                this.activeGame = null;
+                document.getElementById('lobby-scene').classList.remove('hidden-scene');
+                document.getElementById('game-scene').classList.add('hidden-scene');
+                document.getElementById('stats-panel').classList.add('hidden');
+            },
+            updateScore(val) { this.score = val; document.getElementById('game-score').textContent = this.score; }
+        };
+
+        /* ================= CAT STACKER (OVERHAUL) ================= */
+        class CatStackGame {
+            constructor(container) {
+                this.container = container;
+                const w = Math.min(window.innerWidth - 30, 400);
+                this.container.innerHTML = `<div class="relative"><canvas id="cat-c" width="${w}" height="500" class="border border-white/5 rounded-xl shadow-2xl bg-[#0a0a12]"></canvas></div><div class="text-xs text-gray-400 mt-3 text-center uppercase tracking-widest font-light">Нажмите, чтобы сбросить котика</div>`;
+                this.c = document.getElementById('cat-c'); this.ctx = this.c.getContext('2d');
+                this.w = w; this.h = 500;
+                this.state = 'playing'; // playing, collapsing
+
+                this.cats = [];
+                this.catW = 70; this.catH = 50;
+                this.cats.push({ x: this.w/2, y: this.h - this.catH/2, w: 120, h: this.catH, color: '#1f2937', isBase: true, rot: 0, vx: 0, vy: 0, vrot: 0 });
+
+                this.craneAngle = 0;
+                this.craneSpeed = 0.04;
+                this.currentCat = { x: this.w/2, y: 50 };
+                this.fallingCat = null;
+                this.cameraY = 0;
+                this.score = 0;
+                this.catColors = ['#f97316', '#a8a29e', '#3b82f6', '#facc15', '#ef4444'];
+                this.nextColor = this.catColors[0];
+
+                this.c.onpointerdown = (e) => {
+                    e.preventDefault();
+                    if(this.state !== 'playing' || this.fallingCat) return;
+                    AudioFX.drop();
+                    this.fallingCat = {
+                        x: this.currentCat.x, y: this.currentCat.y,
+                        vx: 0, vy: 0, rot: 0, vrot: 0,
+                        color: this.nextColor
+                    };
+                    this.nextColor = this.catColors[Math.floor(Math.random() * this.catColors.length)];
+                };
+                this.loop();
+            }
+
+            drawCatBlock(ctx, cat) {
+                ctx.save();
+                ctx.translate(cat.x, cat.y);
+                ctx.rotate(cat.rot);
+
+                if(cat.isBase) {
+                    ctx.fillStyle = cat.color;
+                    this.roundRect(ctx, -cat.w/2, -cat.h/2, cat.w, cat.h, 10);
+                    ctx.fill();
+                } else {
+                    // Shadow
+                    ctx.shadowColor = 'rgba(0,0,0,0.5)';
+                    ctx.shadowBlur = 10;
+                    ctx.shadowOffsetY = 5;
+
+                    // Body
+                    ctx.fillStyle = cat.color;
+                    this.roundRect(ctx, -this.catW/2, -this.catH/2, this.catW, this.catH, 15);
+                    ctx.fill();
+
+                    ctx.shadowColor = 'transparent';
+
+                    // Ears
+                    ctx.beginPath();
+                    ctx.moveTo(-this.catW/2 + 10, -this.catH/2 + 5);
+                    ctx.lineTo(-this.catW/2 + 5, -this.catH/2 - 15);
+                    ctx.lineTo(-this.catW/2 + 25, -this.catH/2);
+                    ctx.fill();
+
+                    ctx.beginPath();
+                    ctx.moveTo(this.catW/2 - 10, -this.catH/2 + 5);
+                    ctx.lineTo(this.catW/2 - 5, -this.catH/2 - 15);
+                    ctx.lineTo(this.catW/2 - 25, -this.catH/2);
+                    ctx.fill();
+
+                    // Inner ears
+                    ctx.fillStyle = 'rgba(255,255,255,0.3)';
+                    ctx.beginPath(); ctx.moveTo(-this.catW/2 + 12, -this.catH/2 + 2); ctx.lineTo(-this.catW/2 + 8, -this.catH/2 - 10); ctx.lineTo(-this.catW/2 + 20, -this.catH/2); ctx.fill();
+                    ctx.beginPath(); ctx.moveTo(this.catW/2 - 12, -this.catH/2 + 2); ctx.lineTo(this.catW/2 - 8, -this.catH/2 - 10); ctx.lineTo(this.catW/2 - 20, -this.catH/2); ctx.fill();
+
+                    // Eyes
+                    ctx.fillStyle = '#fff';
+                    ctx.beginPath(); ctx.arc(-15, -5, 6, 0, Math.PI*2); ctx.fill();
+                    ctx.beginPath(); ctx.arc(15, -5, 6, 0, Math.PI*2); ctx.fill();
+
+                    ctx.fillStyle = '#000';
+                    ctx.beginPath(); ctx.arc(-15, -5, 3, 0, Math.PI*2); ctx.fill();
+                    ctx.beginPath(); ctx.arc(15, -5, 3, 0, Math.PI*2); ctx.fill();
+
+                    // Nose / Mouth
+                    ctx.fillStyle = '#ffb6c1';
+                    ctx.beginPath(); ctx.arc(0, 5, 4, 0, Math.PI*2); ctx.fill();
+                    ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5;
+                    ctx.beginPath(); ctx.moveTo(0, 9); ctx.lineTo(-5, 13); ctx.stroke();
+                    ctx.beginPath(); ctx.moveTo(0, 9); ctx.lineTo(5, 13); ctx.stroke();
+                }
+                ctx.restore();
+            }
+
+            roundRect(ctx, x, y, width, height, radius) {
+                ctx.beginPath(); ctx.moveTo(x + radius, y); ctx.lineTo(x + width - radius, y); ctx.quadraticCurveTo(x + width, y, x + width, y + radius); ctx.lineTo(x + width, y + height - radius); ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height); ctx.lineTo(x + radius, y + height); ctx.quadraticCurveTo(x, y + height, x, y + height - radius); ctx.lineTo(x, y + radius); ctx.quadraticCurveTo(x, y, x + radius, y); ctx.closePath();
+            }
+
+            triggerCollapse() {
+                this.state = 'collapsing';
+                AudioFX.lose();
+                this.cats.forEach(c => {
+                    if(!c.isBase) {
+                        c.vx = (Math.random() - 0.5) * 12;
+                        c.vy = -Math.random() * 8;
+                        c.vrot = (Math.random() - 0.5) * 0.4;
+                    }
+                });
+                setTimeout(() => {
+                    alert("БАШНЯ УПАЛА! ВАШ СЧЕТ: " + this.score);
+                    GameManager.backToLobby();
+                }, 2000);
+            }
+
+            loop() {
+                if(this.state === 'stopped') return;
+
+                this.ctx.clearRect(0,0,this.w,this.h);
+
+                if (this.state === 'playing') {
+                    // Update crane
+                    this.craneAngle += this.craneSpeed;
+                    this.currentCat.x = this.w/2 + Math.sin(this.craneAngle) * (this.w/2 - this.catW/2 - 10);
+
+                    // Update falling cat
+                    if(this.fallingCat) {
+                        this.fallingCat.vy += 0.8;
+                        this.fallingCat.y += this.fallingCat.vy;
+
+                        const topCat = this.cats[this.cats.length - 1];
+                        const targetY = topCat.y - this.catH;
+
+                        if(this.fallingCat.y >= targetY) {
+                            this.fallingCat.y = targetY;
+                            const diffX = Math.abs(this.fallingCat.x - topCat.x);
+
+                            if(diffX > this.catW * 0.75) {
+                                // Missed
+                                this.fallingCat.vx = (this.fallingCat.x > topCat.x) ? 5 : -5;
+                                this.fallingCat.vrot = (this.fallingCat.x > topCat.x) ? 0.2 : -0.2;
+                                this.cats.push(this.fallingCat);
+                                this.fallingCat = null;
+                                this.triggerCollapse();
+                            } else {
+                                // Landed perfectly
+                                this.cats.push({ x: this.fallingCat.x, y: this.fallingCat.y, w: this.catW, h: this.catH, color: this.fallingCat.color, rot: 0, vx: 0, vy: 0, vrot: 0 });
+                                this.fallingCat = null;
+                                this.score++;
+                                GameManager.updateScore(this.score);
+                                AudioFX.hit();
+
+                                if(targetY < this.cameraY + 250) {
+                                    this.cameraY -= this.catH;
+                                }
+                                this.craneSpeed += 0.001;
+                            }
+                        }
+                    }
+                } else if (this.state === 'collapsing') {
+                    this.cats.forEach(c => {
+                        if(!c.isBase) {
+                            c.vy += 0.5; // Gravity
+                            c.x += c.vx;
+                            c.y += c.vy;
+                            c.rot += c.vrot;
+                        }
+                    });
+                }
+
+                this.ctx.save();
+                this.ctx.translate(0, -this.cameraY);
+
+                // Draw background gradient lines to show height
+                this.ctx.strokeStyle = 'rgba(255,255,255,0.02)';
+                this.ctx.lineWidth = 1;
+                for(let i=0; i<100; i++) {
+                    this.ctx.beginPath(); this.ctx.moveTo(0, this.h - i*100); this.ctx.lineTo(this.w, this.h - i*100); this.ctx.stroke();
+                }
+
+                // Draw cats
+                this.cats.forEach(c => this.drawCatBlock(this.ctx, c));
+                if(this.fallingCat) this.drawCatBlock(this.ctx, this.fallingCat);
+
+                this.ctx.restore();
+
+                // Draw crane hook
+                if(this.state === 'playing' && !this.fallingCat) {
+                    this.ctx.strokeStyle = 'rgba(255,255,255,0.4)'; this.ctx.lineWidth = 3;
+                    this.ctx.beginPath(); this.ctx.moveTo(this.w/2, 0); this.ctx.lineTo(this.currentCat.x, this.currentCat.y - this.catH/2); this.ctx.stroke();
+
+                    // Claw
+                    this.ctx.strokeStyle = '#9ca3af'; this.ctx.lineWidth = 4;
+                    this.ctx.beginPath(); this.ctx.arc(this.currentCat.x, this.currentCat.y - this.catH/2 - 10, 15, Math.PI, 0); this.ctx.stroke();
+
+                    this.drawCatBlock(this.ctx, { x: this.currentCat.x, y: this.currentCat.y, rot: 0, color: this.nextColor });
+                }
+
+                requestAnimationFrame(()=>this.loop());
+            }
+            destroy() { this.state = 'stopped'; }
+        }
+
+        /* ================= DARTS PRO (OVERHAUL) ================= */
+        class DartsGame {
+            constructor(container) {
+                this.container = container;
+                const w = Math.min(window.innerWidth - 30, 400);
+                this.container.innerHTML = `<div class="relative"><canvas id="dart-c" width="${w}" height="500" class="border border-white/5 rounded-xl shadow-2xl bg-[#111827]"></canvas></div><div class="text-xs text-gray-400 mt-3 text-center uppercase tracking-widest font-light">Смахните вверх, чтобы метнуть дротик</div>`;
+                this.c = document.getElementById('dart-c'); this.ctx = this.c.getContext('2d');
+                this.w = w; this.h = 500;
+
+                this.score = 0;
+                this.throws = 5;
+                this.running = true;
+
+                this.boardCenter = { x: this.w/2, y: 180 };
+                this.aim = { x: this.w/2, y: 180, vx: 2, vy: 1.5 };
+
+                this.resetDart();
+
+                this.c.addEventListener('pointerdown', this.onDown.bind(this));
+                this.c.addEventListener('pointerup', this.onUp.bind(this));
+
+                this.loop();
+            }
+
+            resetDart() {
+                this.state = 'aiming'; // aiming, flying, scored
+                this.dartZ = 0; // 0 = screen, 1 = board
+                this.dragStart = { x: 0, y: 0 };
+                this.flightEnd = { x: 0, y: 0 };
+            }
+
+            onDown(e) {
+                if(this.state !== 'aiming') return;
+                const rect = this.c.getBoundingClientRect();
+                this.dragStart = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+            }
+
+            onUp(e) {
+                if(this.state !== 'aiming' || this.dragStart.y === 0) return;
+                const rect = this.c.getBoundingClientRect();
+                const endY = e.clientY - rect.top;
+
+                if (this.dragStart.y - endY > 50) { // Swift swipe up
+                    this.state = 'flying';
+                    // The flight end is exactly where the aim reticle was when released
+                    this.flightEnd = { x: this.aim.x, y: this.aim.y };
+                    AudioFX.shoot();
+                }
+                this.dragStart = { x: 0, y: 0 };
+            }
+
+            drawBoard() {
+                const cx = this.boardCenter.x;
+                const cy = this.boardCenter.y;
+                const rad = 120;
+
+                this.ctx.save();
+                this.ctx.translate(cx, cy);
+
+                // Wood border
+                this.ctx.beginPath(); this.ctx.arc(0, 0, rad + 15, 0, Math.PI*2);
+                this.ctx.fillStyle = '#451a03'; this.ctx.fill();
+
+                // Segments
+                const segments = 20;
+                const angle = (Math.PI * 2) / segments;
+                for(let i=0; i<segments; i++) {
+                    const a1 = i * angle - angle/2;
+                    const a2 = (i+1) * angle - angle/2;
+
+                    // Single (Black/White)
+                    this.ctx.beginPath(); this.ctx.moveTo(0,0); this.ctx.arc(0, 0, rad, a1, a2);
+                    this.ctx.fillStyle = i%2===0 ? '#111827' : '#f8fafc'; this.ctx.fill();
+
+                    // Double Ring (Outer Red/Green)
+                    this.ctx.beginPath(); this.ctx.arc(0, 0, rad, a1, a2); this.ctx.arc(0, 0, rad-10, a2, a1, true);
+                    this.ctx.fillStyle = i%2===0 ? '#dc2626' : '#16a34a'; this.ctx.fill();
+
+                    // Triple Ring (Inner Red/Green)
+                    this.ctx.beginPath(); this.ctx.arc(0, 0, rad-40, a1, a2); this.ctx.arc(0, 0, rad-50, a2, a1, true);
+                    this.ctx.fillStyle = i%2===0 ? '#dc2626' : '#16a34a'; this.ctx.fill();
+                }
+
+                // Outer Bullseye (Green)
+                this.ctx.beginPath(); this.ctx.arc(0, 0, 15, 0, Math.PI*2);
+                this.ctx.fillStyle = '#16a34a'; this.ctx.fill();
+
+                // Inner Bullseye (Red)
+                this.ctx.beginPath(); this.ctx.arc(0, 0, 7, 0, Math.PI*2);
+                this.ctx.fillStyle = '#dc2626'; this.ctx.fill();
+
+                this.ctx.restore();
+            }
+
+            loop() {
+                if(!this.running) return;
+                this.ctx.clearRect(0,0,this.w,this.h);
+
+                this.drawBoard();
+
+                // UI
+                this.ctx.fillStyle = '#e2e8f0'; this.ctx.font = 'bold 16px Inter';
+                this.ctx.fillText(`Дротиков: ${this.throws}`, 15, 30);
+
+                if(this.state === 'aiming') {
+                    // Move Aim Reticle
+                    this.aim.x += this.aim.vx; this.aim.y += this.aim.vy;
+                    if(this.aim.x > this.boardCenter.x + 100 || this.aim.x < this.boardCenter.x - 100) this.aim.vx *= -1;
+                    if(this.aim.y > this.boardCenter.y + 100 || this.aim.y < this.boardCenter.y - 100) this.aim.vy *= -1;
+
+                    // Draw Reticle
+                    this.ctx.strokeStyle = 'rgba(255,255,255,0.7)'; this.ctx.lineWidth = 2;
+                    this.ctx.beginPath(); this.ctx.arc(this.aim.x, this.aim.y, 20, 0, Math.PI*2); this.ctx.stroke();
+                    this.ctx.beginPath(); this.ctx.moveTo(this.aim.x - 25, this.aim.y); this.ctx.lineTo(this.aim.x + 25, this.aim.y); this.ctx.stroke();
+                    this.ctx.beginPath(); this.ctx.moveTo(this.aim.x, this.aim.y - 25); this.ctx.lineTo(this.aim.x, this.aim.y + 25); this.ctx.stroke();
+
+                    // Draw Dart at bottom waiting
+                    this.ctx.fillStyle = '#cbd5e1';
+                    this.ctx.beginPath(); this.ctx.moveTo(this.w/2, 450); this.ctx.lineTo(this.w/2 - 10, 480); this.ctx.lineTo(this.w/2 + 10, 480); this.ctx.fill();
+                }
+
+                if(this.state === 'flying') {
+                    this.dartZ += 0.08; // 0 to 1
+                    const curX = this.w/2 + (this.flightEnd.x - this.w/2) * this.dartZ;
+                    const curY = 450 + (this.flightEnd.y - 450) * this.dartZ;
+                    const scale = 1 - (this.dartZ * 0.8); // shrinks as it moves away
+
+                    // Draw Flying Dart
+                    this.ctx.save();
+                    this.ctx.translate(curX, curY);
+                    this.ctx.scale(scale, scale);
+                    this.ctx.fillStyle = '#e2e8f0';
+                    this.ctx.beginPath(); this.ctx.moveTo(0, -20); this.ctx.lineTo(-8, 30); this.ctx.lineTo(8, 30); this.ctx.fill();
+                    this.ctx.fillStyle = '#ef4444'; // red fins
+                    this.ctx.beginPath(); this.ctx.moveTo(0, 10); this.ctx.lineTo(-15, 30); this.ctx.lineTo(15, 30); this.ctx.fill();
+                    this.ctx.restore();
+
+                    if(this.dartZ >= 1) {
+                        this.state = 'scored';
+                        this.throws--;
+
+                        const dist = Math.hypot(this.flightEnd.x - this.boardCenter.x, this.flightEnd.y - this.boardCenter.y);
+                        let pts = 0;
+                        if(dist < 7) pts = 50; // Bullseye
+                        else if(dist < 15) pts = 25; // Outer bullseye
+                        else if(dist < 80) pts = 10; // Inner board
+                        else if(dist < 120) pts = 5; // Outer board
+
+                        if(pts > 0) {
+                            this.score += pts; GameManager.updateScore(this.score); AudioFX.win();
+                        } else { AudioFX.lose(); }
+
+                        // Draw stuck dart
+                        this.ctx.save();
+                        this.ctx.translate(this.flightEnd.x, this.flightEnd.y);
+                        this.ctx.scale(0.2, 0.2);
+                        this.ctx.fillStyle = '#e2e8f0';
+                        this.ctx.beginPath(); this.ctx.moveTo(0, 0); this.ctx.lineTo(-8, 30); this.ctx.lineTo(8, 30); this.ctx.fill();
+                        this.ctx.fillStyle = '#ef4444';
+                        this.ctx.beginPath(); this.ctx.moveTo(0, 10); this.ctx.lineTo(-15, 30); this.ctx.lineTo(15, 30); this.ctx.fill();
+                        this.ctx.restore();
+
+                        setTimeout(() => {
+                            if(this.throws <= 0) {
+                                this.running = false; alert("ИГРА ОКОНЧЕНА! ИТОГ: "+this.score); GameManager.backToLobby();
+                            } else {
+                                this.resetDart();
+                            }
+                        }, 1000);
+                    }
+                }
+
+                requestAnimationFrame(()=>this.loop());
+            }
+            destroy() { this.running = false; }
+        }
+
+        /* ================= CAR RACE (UNTOUCHED) ================= */
+        class CarGame {
+            constructor(container) {
+                this.container = container;
+                const w = Math.min(window.innerWidth - 30, 400);
+                this.container.innerHTML = `<div class="relative"><canvas id="race-c" width="${w}" height="500" class="border border-white/10 rounded-xl shadow-2xl"></canvas></div><div class="text-xs text-gray-400 mt-3 text-center uppercase tracking-widest">Жми влево/вправо для руления, уворачивайся от трафика!</div>`;
+                this.c = document.getElementById('race-c'); this.ctx = this.c.getContext('2d');
+                this.w = w; this.h = 500;
+                this.pX = w/2; this.score = 0; this.running = true;
+                this.entities = [];
+                this.bgY = 0; this.speed = 5;
+
+                this.keys = { left: false, right: false };
+
+                const handleTouch = (e) => {
+                    const rect = this.c.getBoundingClientRect();
+                    const x = e.clientX || e.touches[0].clientX;
+                    if(x - rect.left < this.w/2) { this.keys.left = true; this.keys.right = false; }
+                    else { this.keys.right = true; this.keys.left = false; }
+                };
+
+                this.c.addEventListener('pointerdown', handleTouch);
+                this.c.addEventListener('pointerup', () => { this.keys.left=false; this.keys.right=false; });
+
+                window.onkeydown = e => { if(e.key==='ArrowLeft') this.keys.left=true; if(e.key==='ArrowRight') this.keys.right=true; };
+                window.onkeyup = e => { if(e.key==='ArrowLeft') this.keys.left=false; if(e.key==='ArrowRight') this.keys.right=false; };
+
+                this.loop();
+            }
+            loop() {
+                if(!this.running) return;
+                this.update(); this.draw(); requestAnimationFrame(()=>this.loop());
+            }
+            update() {
+                if(this.keys.left) this.pX -= 4;
+                if(this.keys.right) this.pX += 4;
+                this.pX = Math.max(30, Math.min(this.w-30, this.pX));
+
+                this.speed += 0.001;
+                this.bgY += this.speed;
+                this.score += this.speed/20; GameManager.updateScore(Math.floor(this.score));
+
+                if(Math.random() < 0.03 + (this.speed*0.002)) {
+                    let type = Math.random() > 0.8 ? 'coin' : 'enemy';
+                    this.entities.push({ x: 30 + Math.random()*(this.w-60), y: -50, type: type, speed: type==='enemy' ? this.speed*0.5 : 0 });
+                }
+
+                for(let i=this.entities.length-1; i>=0; i--) {
+                    let e = this.entities[i];
+                    e.y += this.speed - e.speed;
+
+                    if(e.y > 380 && e.y < 460 && Math.abs(e.x - this.pX) < 30) {
+                        if(e.type === 'enemy') {
+                            this.running=false; AudioFX.lose(); setTimeout(()=> {alert("АВАРИЯ! СЧЕТ: "+Math.floor(this.score)); GameManager.backToLobby();},100);
+                        } else {
+                            this.score += 50; GameManager.updateScore(Math.floor(this.score)); AudioFX.win();
+                            this.entities.splice(i,1); continue;
+                        }
+                    }
+                    if(e.y > this.h + 50) this.entities.splice(i,1);
+                }
+            }
+            draw() {
+                const ctx=this.ctx, w=this.w, h=this.h;
+                ctx.fillStyle='#111827'; ctx.fillRect(0,0,w,h);
+
+                ctx.lineWidth = 4; ctx.strokeStyle = '#334155'; ctx.setLineDash([30, 30]);
+                ctx.lineDashOffset = -this.bgY;
+                ctx.beginPath(); ctx.moveTo(w/3, 0); ctx.lineTo(w/3, h); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(w*2/3, 0); ctx.lineTo(w*2/3, h); ctx.stroke();
+                ctx.setLineDash([]);
+
+                ctx.strokeStyle = '#00d2ff'; ctx.lineWidth = 4;
+                ctx.beginPath(); ctx.moveTo(5, 0); ctx.lineTo(5, h); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(w-5, 0); ctx.lineTo(w-5, h); ctx.stroke();
+
+                this.entities.forEach(e=>{
+                    if(e.type === 'enemy') {
+                        ctx.fillStyle='#ef4444'; ctx.fillRect(e.x-15, e.y-25, 30, 50);
+                        ctx.fillStyle='#991b1b'; ctx.fillRect(e.x-10, e.y-15, 20, 20);
+                    } else {
+                        ctx.fillStyle='#fbbf24'; ctx.beginPath(); ctx.arc(e.x, e.y, 12, 0, Math.PI*2); ctx.fill();
+                        ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(e.x, e.y, 6, 0, Math.PI*2); ctx.fill();
+                    }
+                });
+
+                ctx.fillStyle='#00d2ff'; ctx.fillRect(this.pX-15, 400, 30, 50);
+                ctx.fillStyle='#0284c7'; ctx.fillRect(this.pX-10, 415, 20, 20);
+
+                ctx.fillStyle='rgba(0, 210, 255, 0.5)';
+                ctx.beginPath(); ctx.arc(this.pX-8, 455, 6 + Math.random()*4, 0, Math.PI*2); ctx.fill();
+                ctx.beginPath(); ctx.arc(this.pX+8, 455, 6 + Math.random()*4, 0, Math.PI*2); ctx.fill();
+            }
+            destroy() { this.running=false; window.onkeydown=null; window.onkeyup=null; }
+        }
+
+        /* ================= HANGMAN (FIXED DRAWING) ================= */
+        class HangmanGame {
+            constructor(container) {
+                this.container=container;
+                this.words=[
+                    "АЛГОРИТМ","ИНТЕРФЕЙС","РАЗРАБОТЧИК","БРАУЗЕР","ФРЕЙМВОРК","СЕРВЕР","МАССИВ","ФУНКЦИЯ","ШАБЛОН",
+                    "КОШКА","СОБАКА","СОЛНЦЕ","ДЕРЕВО","МАШИНА","КВАРТИРА","ТЕЛЕФОН","РОССИЯ","ПРИРОДА","ОКЕАН",
+                    "МАТЕМАТИКА","ФИЗИКА","ЧАСТОТА","ИНЖЕНЕР","ЭЛЕКТРОНИКА","ЛОГАРИФМ", "ЛЮБОВЬ","РОМАНТИКА","ЧУВСТВА"
+                ];
+                this.word=this.words[Math.floor(Math.random()*this.words.length)]; this.guessed=[]; this.err=0; this.maxErr=6; this.render();
+            }
+            render() {
+                const d = this.word.split('').map(c=>this.guessed.includes(c)?c:'_').join(' ');
+                this.container.innerHTML = `<div class="flex flex-col items-center gap-4 w-full">
+                    <canvas id="hm-c" width="240" height="240" class="bg-transparent border border-white/10 rounded-xl shadow-lg"></canvas>
+                    <div class="text-2xl md:text-4xl tracking-widest font-bold font-orbitron text-white mt-2">${d}</div>
+                    <div class="flex flex-wrap justify-center gap-2 max-w-[400px] mt-4">${"АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ".split('').map(c=>`<button onclick="GameManager.activeGame.guess('${c}')" class="w-8 h-8 md:w-10 md:h-10 border border-white/20 rounded font-bold hover:bg-white/10 transition-colors ${this.guessed.includes(c)?'opacity-20 pointer-events-none':''}">${c}</button>`).join('')}</div>
+                    <div class="text-red-400 font-bold mt-2 tracking-widest">ОШИБКИ: ${this.err}/${this.maxErr}</div></div>`;
+                this.draw();
+            }
+            draw() {
+                const ctx = document.getElementById('hm-c').getContext('2d');
+                ctx.clearRect(0,0,240,240); ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+
+                // Static Scaffold
+                ctx.beginPath();
+                ctx.moveTo(20, 220); ctx.lineTo(200, 220); // base
+                ctx.moveTo(60, 220); ctx.lineTo(60, 20); // pole
+                ctx.lineTo(137, 20); // top arm
+                ctx.lineTo(137, 50); // rope
+                ctx.stroke();
+
+                // Character parts based on errors (max 6)
+                if(this.err > 0) { ctx.beginPath(); ctx.arc(137, 65, 15, 0, Math.PI*2); ctx.stroke(); } // head
+                if(this.err > 1) { ctx.beginPath(); ctx.moveTo(137, 80); ctx.lineTo(137, 140); ctx.stroke(); } // body
+                if(this.err > 2) { ctx.beginPath(); ctx.moveTo(137, 90); ctx.lineTo(105, 120); ctx.stroke(); } // L arm
+                if(this.err > 3) { ctx.beginPath(); ctx.moveTo(137, 90); ctx.lineTo(169, 120); ctx.stroke(); } // R arm
+                if(this.err > 4) { ctx.beginPath(); ctx.moveTo(137, 140); ctx.lineTo(110, 185); ctx.stroke(); } // L leg
+                if(this.err > 5) { ctx.beginPath(); ctx.moveTo(137, 140); ctx.lineTo(164, 185); ctx.stroke(); } // R leg
+            }
+            guess(c) {
+                if(this.guessed.includes(c)) return; this.guessed.push(c);
+                if(!this.word.includes(c)) { this.err++; AudioFX.lose(); if(this.err>=this.maxErr){ this.render(); setTimeout(()=>{alert("ВЫ ПРОИГРАЛИ! СЛОВО: "+this.word); GameManager.backToLobby();},200); return; } }
+                else { AudioFX.click(); if(this.word.split('').every(ch=>this.guessed.includes(ch))){ this.render(); setTimeout(()=>{AudioFX.win(); alert("ПОБЕДА!"); GameManager.backToLobby();},200); return; } }
+                this.render();
+            }
+        }
+
+        /* ================= SPACE SHOOTER (GALAXY STRIKE UPGRADED) ================= */
+        class SpaceShooterGame {
+            constructor(container) {
+                this.container = container; const w = Math.min(window.innerWidth - 30, 400);
+                this.container.innerHTML = `<div class="relative"><canvas id="shoot-c" width="${w}" height="500" class="border border-white/10 rounded-xl shadow-2xl"></canvas></div><div class="text-xs text-gray-400 mt-2 text-center">Води пальцем. Усложняется каждую секунду!</div>`;
+                this.c = document.getElementById('shoot-c'); this.ctx = this.c.getContext('2d'); this.w = w; this.px = w/2; this.score = 0; this.running = true; this.bullets = []; this.enemies = []; this.particles = []; this.frames = 0;
+                this.c.onpointermove = (e) => { const rect = this.c.getBoundingClientRect(); this.px = Math.max(15, Math.min(this.w-15, e.clientX - rect.left)); }; this.c.onpointerdown = this.c.onpointermove; this.loop();
+            }
+            loop() {
+                if(!this.running) return; this.frames++;
+
+                // Difficulty ramps up based on frames (60 frames ~ 1 sec)
+                let difficultyMultiplier = this.frames / 1200; // slowly increases
+
+                if(this.frames % 15 === 0) { this.bullets.push({x: this.px, y: 460}); AudioFX.shoot(); }
+
+                // Spawn rate gets faster over time, capped at minimum 10 frames
+                let spawnRate = Math.max(10, 60 - Math.floor(this.frames / 30));
+                if(this.frames % spawnRate === 0) { this.enemies.push({x: 20 + Math.random()*(this.w-40), y: -20, hp: 1}); }
+
+                for(let i=this.bullets.length-1; i>=0; i--) { let b = this.bullets[i]; b.y -= 10; if(b.y < 0) this.bullets.splice(i,1); }
+
+                for(let i=this.enemies.length-1; i>=0; i--) {
+                    let e = this.enemies[i];
+                    // Enemies fall faster over time
+                    e.y += 2 + difficultyMultiplier * 4;
+
+                    if(e.y > 450 && Math.abs(e.x - this.px) < 20) { this.running = false; AudioFX.destroy(); alert("КОБРАЛЬ СБИТ! СЧЕТ: " + this.score); GameManager.backToLobby(); return; }
+                    let hit = false; for(let j=this.bullets.length-1; j>=0; j--) { let b = this.bullets[j]; if(Math.abs(b.x - e.x) < 20 && Math.abs(b.y - e.y) < 20) { hit = true; this.bullets.splice(j,1); break; } }
+                    if(hit) { this.score += 10; GameManager.updateScore(this.score); AudioFX.hit(); for(let p=0; p<5; p++) this.particles.push({x: e.x, y: e.y, vx: (Math.random()-0.5)*5, vy: (Math.random()-0.5)*5, life: 20}); this.enemies.splice(i,1); } else if(e.y > 520) { this.enemies.splice(i,1); }
+                }
+                for(let i=this.particles.length-1; i>=0; i--) { let p = this.particles[i]; p.x += p.vx; p.y += p.vy; p.life--; if(p.life <= 0) this.particles.splice(i,1); }
+
+                this.ctx.fillStyle = '#050510'; this.ctx.fillRect(0,0,this.w,500); this.ctx.fillStyle = '#fff';
+                for(let i=0; i<20; i++) { let sy = (this.frames + i*30) % 500; this.ctx.fillRect((i*this.w/20)%this.w, sy, 1, 2 + i%3); }
+                this.ctx.fillStyle = '#f59e0b'; this.particles.forEach(p => this.ctx.fillRect(p.x, p.y, 3, 3));
+                this.ctx.fillStyle = '#38bdf8'; this.bullets.forEach(b => { this.ctx.beginPath(); this.ctx.arc(b.x, b.y, 3, 0, Math.PI*2); this.ctx.fill(); });
+                this.ctx.fillStyle = '#ef4444'; this.enemies.forEach(e => { this.ctx.beginPath(); this.ctx.moveTo(e.x, e.y+15); this.ctx.lineTo(e.x-15, e.y-10); this.ctx.lineTo(e.x+15, e.y-10); this.ctx.fill(); });
+                this.ctx.fillStyle = '#e2e8f0'; this.ctx.beginPath(); this.ctx.moveTo(this.px, 460); this.ctx.lineTo(this.px-15, 490); this.ctx.lineTo(this.px+15, 490); this.ctx.fill(); this.ctx.fillStyle = '#64748b'; this.ctx.fillRect(this.px-2, 470, 4, 10);
+                requestAnimationFrame(()=>this.loop());
+            }
+            destroy() { this.running = false; }
+        }
+
+        /* ================= CHESS (UNTOUCHED) ================= */
+        const chessPST = {
+            'p': [[0,0,0,0,0,0,0,0],[5,10,10,-20,-20,10,10,5],[5,-5,-10,0,0,-10,-5,5],[0,0,0,20,20,0,0,0],[5,5,10,25,25,10,5,5],[10,10,20,30,30,20,10,10],[50,50,50,50,50,50,50,50],[0,0,0,0,0,0,0,0]],
+            'n': [[-50,-40,-30,-30,-30,-30,-40,-50],[-40,-20,0,5,5,0,-20,-40],[-30,5,10,15,15,10,5,-30],[-30,0,15,20,20,15,0,-30],[-30,5,15,20,20,15,5,-30],[-30,0,10,15,15,10,0,-30],[-40,-20,0,0,0,0,-20,-40],[-50,-40,-30,-30,-30,-30,-40,-50]],
+            'b': [[-20,-10,-10,-10,-10,-10,-10,-20],[-10,5,0,0,0,0,5,-10],[-10,10,10,10,10,10,10,-10],[-10,0,10,10,10,10,0,-10],[-10,5,5,10,10,5,5,-10],[-10,0,5,10,10,5,0,-10],[-10,0,0,0,0,0,0,-10],[-20,-10,-10,-10,-10,-10,-10,-20]]
+        };
+        class ChessGame {
+            constructor(container) {
+                this.container = container; this.board = this.initBoard();
+                this.turn = 'w'; this.selected = null; this.moves = []; this.vsBot = true; this.lastMove = null;
+                this.vals = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 }; this.render();
+            }
+            initBoard() {
+                const b = Array(8).fill(null).map(() => Array(8).fill(null)); const s = ['r','n','b','q','k','b','n','r'];
+                for(let i=0; i<8; i++) { b[0][i]='b'+s[i]; b[1][i]='bp'; b[6][i]='wp'; b[7][i]='w'+s[i]; } return b;
+            }
+            render() {
+                this.container.innerHTML = `<div class="flex flex-col items-center gap-4 w-full"><div class="flex justify-between w-full max-w-[400px] mb-2 px-2"><h3 class="font-orbitron font-bold text-white">CHESS ELITE</h3><div class="flex gap-2"><button id="ch-bot" class="px-2 py-1 text-[10px] font-bold rounded transition-colors ${this.vsBot?'bg-gray-300 text-black':'bg-white/10 text-gray-400'}">VS BOT</button><button id="ch-pvp" class="px-2 py-1 text-[10px] font-bold rounded transition-colors ${!this.vsBot?'bg-gray-300 text-black':'bg-white/10 text-gray-400'}">PvP</button></div></div><div class="chess-grid" id="chess-board"></div><div class="text-xs uppercase font-bold tracking-widest ${this.turn==='w'?'text-white':'text-gray-400'}">ХОД: ${this.turn==='w'?'БЕЛЫЕ':'ЧЕРНЫЕ'}</div></div>`;
+                const g = document.getElementById('chess-board'); const pcs = { 'br':'♜','bn':'♞','bb':'♝','bq':'♛','bk':'♚','bp':'♟','wr':'♖','wn':'♘','wb':'♗','wq':'♕','wk':'♔','wp':'♙' };
+                for(let r=0; r<8; r++) for(let c=0; c<8; c++) {
+                    const sq = document.createElement('div'); sq.className = `chess-sq ${(r+c)%2===0?'sq-l':'sq-d'}`;
+                    if(this.selected?.r===r && this.selected?.c===c) sq.classList.add('sq-high');
+                    if(this.moves.some(m=>m.r===r && m.c===c)) sq.classList.add('sq-high');
+                    if(this.lastMove && ((this.lastMove.fr===r && this.lastMove.fc===c)||(this.lastMove.tr===r && this.lastMove.tc===c))) sq.classList.add('sq-last');
+                    const p = this.board[r][c];
+                    if(p) { sq.innerText = pcs[p]; if(p[0]==='b') sq.style.color = '#1e293b'; }
+                    sq.onclick = () => this.handleSq(r,c); g.appendChild(sq);
+                }
+                document.getElementById('ch-bot').onclick = () => { this.vsBot=true; this.reset(); };
+                document.getElementById('ch-pvp').onclick = () => { this.vsBot=false; this.reset(); };
+            }
+            reset() { this.board=this.initBoard(); this.turn='w'; this.selected=null; this.moves=[]; this.lastMove=null; this.render(); }
+            handleSq(r,c) {
+                if(this.vsBot && this.turn==='b') return; const p = this.board[r][c];
+                if(this.selected) { const m = this.moves.find(mv=>mv.r===r && mv.c===c); if(m) { this.movePiece(this.selected.r, this.selected.c, r, c); return; } }
+                if(p && p[0]===this.turn) { this.selected={r,c}; this.moves=this.getMoves(r,c,this.board); AudioFX.click(); this.render(); }
+                else { this.selected=null; this.moves=[]; this.render(); }
+            }
+            movePiece(fr,fc,tr,tc) {
+                this.board[tr][tc]=this.board[fr][fc]; this.board[fr][fc]=null;
+                if(this.board[tr][tc][1]==='p' && (tr===0||tr===7)) this.board[tr][tc]=this.board[tr][tc][0]+'q';
+                this.lastMove={fr,fc,tr,tc}; this.selected=null; this.moves=[]; this.turn=this.turn==='w'?'b':'w';
+                this.render(); if(this.vsBot && this.turn==='b') setTimeout(()=>this.botMove(), 50);
+            }
+            getMoves(r,c,b,check=true) {
+                const p=b[r][c]; if(!p) return []; const color=p[0], type=p[1]; let m=[]; const isOOB = (nr,nc) => nr<0||nr>7||nc<0||nc>7;
+                const dirs = { 'p': color==='w'?[[-1,0],[-1,-1],[-1,1]]:[[1,0],[1,-1],[1,1]], 'r': [[0,1],[0,-1],[1,0],[-1,0]], 'b': [[1,1],[1,-1],[-1,1],[-1,-1]], 'n': [[-2,1],[-1,2],[1,2],[2,1],[2,-1],[1,-2],[-1,-2],[-2,-1]], 'q': [[0,1],[0,-1],[1,0],[-1,0],[1,1],[1,-1],[-1,1],[-1,-1]], 'k': [[0,1],[0,-1],[1,0],[-1,0],[1,1],[1,-1],[-1,1],[-1,-1]] };
+                if(type==='p'){ let d = dirs['p']; if(!isOOB(r+d[0][0], c) && !b[r+d[0][0]][c]){ m.push({r:r+d[0][0],c}); if(((color==='w'&&r===6)||(color==='b'&&r===1)) && !b[r+d[0][0]*2][c]) m.push({r:r+d[0][0]*2,c}); } [d[1],d[2]].forEach(off=>{ let nr=r+off[0], nc=c+off[1]; if(!isOOB(nr,nc) && b[nr][nc] && b[nr][nc][0]!==color) m.push({r:nr,c:nc}); }); } else if(['r','b','q'].includes(type)){ dirs[type].forEach(d=>{ let nr=r+d[0], nc=c+d[1]; while(!isOOB(nr,nc)){ if(!b[nr][nc]) m.push({r:nr,c:nc}); else { if(b[nr][nc][0]!==color) m.push({r:nr,c:nc}); break; } nr+=d[0]; nc+=d[1]; } }); } else { dirs[type].forEach(d=>{ let nr=r+d[0], nc=c+d[1]; if(!isOOB(nr,nc) && (!b[nr][nc] || b[nr][nc][0]!==color)) m.push({r:nr,c:nc}); }); }
+                if(check) m = m.filter(mv=>{ const nb=b.map(row=>[...row]); nb[mv.r][mv.c]=nb[r][c]; nb[r][c]=null; return !this.isCheck(color, nb); }); return m;
+            }
+            isCheck(color, b){ let kp=null; for(let r=0; r<8; r++) for(let c=0; c<8; c++) if(b[r][c]===color+'k') kp={r,c}; if(!kp) return false; const opp=color==='w'?'b':'w'; for(let r=0; r<8; r++) for(let c=0; c<8; c++) if(b[r][c] && b[r][c][0]===opp){ const m=this.getMoves(r,c,b,false); if(m.some(mv=>mv.r===kp.r && mv.c===kp.c)) return true; } return false; }
+            evaluate(b) {
+                let s=0;
+                for(let r=0; r<8; r++) for(let c=0; c<8; c++) {
+                    const p=b[r][c];
+                    if(p) {
+                        let val = this.vals[p[1]];
+                        if (chessPST[p[1]]) val += (p[0]==='w' ? chessPST[p[1]][r][c] : chessPST[p[1]][7-r][c]);
+                        s += val * (p[0]==='b'?1:-1);
+                    }
+                }
+                return s;
+            }
+            botMove() { let bestMove = null, bestVal = -99999; const alpha = -100000, beta = 100000; for(let r=0; r<8; r++) for(let c=0; c<8; c++) { if(this.board[r][c] && this.board[r][c][0]==='b') { const m=this.getMoves(r,c,this.board); m.forEach(mv=>{ const nb=this.board.map(row=>[...row]); nb[mv.r][mv.c]=nb[r][c]; nb[r][c]=null; let val = this.minimax(nb, 2, alpha, beta, false); if(val > bestVal) { bestVal=val; bestMove={fr:r,fc:c,tr:mv.r,tc:mv.c}; } }); } } if(bestMove) this.movePiece(bestMove.fr, bestMove.fc, bestMove.tr, bestMove.tc); }
+            minimax(b, depth, alpha, beta, isMax) { if(depth===0) return this.evaluate(b); if(isMax) { let v = -100000; for(let r=0; r<8; r++) for(let c=0; c<8; c++) if(b[r][c] && b[r][c][0]==='b') { const m=this.getMoves(r,c,b); for(let mv of m) { const nb=b.map(row=>[...row]); nb[mv.r][mv.c]=nb[r][c]; nb[r][c]=null; v = Math.max(v, this.minimax(nb, depth-1, alpha, beta, false)); alpha = Math.max(alpha, v); if(beta<=alpha) break; } } return v; } else { let v = 100000; for(let r=0; r<8; r++) for(let c=0; c<8; c++) if(b[r][c] && b[r][c][0]==='w') { const m=this.getMoves(r,c,b); for(let mv of m) { const nb=b.map(row=>[...row]); nb[mv.r][mv.c]=nb[r][c]; nb[r][c]=null; v = Math.min(v, this.minimax(nb, depth-1, alpha, beta, true)); beta = Math.min(beta, v); if(beta<=alpha) break; } } return v; } }
+        }
+
+        /* ================= BATTLESHIP (UNTOUCHED) ================= */
+        class BattleshipGame {
+            constructor(container) {
+                this.container = container; this.mode = 'bot'; this.curPlayer = 1;
+                this.b1 = Array(100).fill(0); this.b2 = Array(100).fill(0);
+                this.ships1 = Array(100).fill(0); this.ships2 = Array(100).fill(0);
+                this.fleet = [4, 3, 3, 2, 2, 2, 1, 1, 1, 1];
+                this.state = 'place'; this.orient = 'h'; this.shipsPlaced = []; this.aiQueue = []; this.render();
+            }
+            get activeBoard() { return this.curPlayer === 1 ? this.b1 : this.b2; }
+            get enemyBoard() { return this.curPlayer === 1 ? this.b2 : this.b1; }
+            get enemyShips() { return this.curPlayer === 1 ? this.ships2 : this.ships1; }
+            get myShips() { return this.curPlayer === 1 ? this.ships1 : this.ships2; }
+
+            render() {
+                if (this.state === 'pass') {
+                    this.container.innerHTML = `
+                        <div class="flex flex-col items-center justify-center h-full w-full py-10 gap-6">
+                            <h2 class="text-2xl md:text-4xl text-white font-orbitron font-bold animate-pulse text-center">ПЕРЕДАЙТЕ УСТРОЙСТВО ИГРОКУ ${this.curPlayer}</h2>
+                            <p class="text-gray-400">Пусть Игрок ${this.curPlayer === 1 ? 2 : 1} отвернется!</p>
+                            <button onclick="GameManager.activeGame.finishPass()" class="elegant-button px-8 py-4 rounded-xl font-bold text-xl mt-4 transition-colors">Я ГОТОВ</button>
+                        </div>`;
+                    return;
+                }
+
+                if (this.state === 'place') {
+                    const toPlace = this.fleet.slice(this.shipsPlaced.length); const curShip = toPlace[0] || 0;
+                    this.container.innerHTML = `
+                        <div class="flex flex-col items-center w-full gap-4 select-none">
+                            <h3 class="font-orbitron font-bold text-xl text-white tracking-widest">РАССТАНОВКА ФЛОТА ${this.mode==='pvp'?'(ИГРОК '+this.curPlayer+')':''}</h3>
+                            ${this.curPlayer === 1 ? `
+                            <div class="flex gap-2 justify-center mb-2 w-full max-w-[300px]">
+                                <button onclick="GameManager.activeGame.setMode('bot')" class="flex-1 py-1 rounded text-xs font-bold transition-colors ${this.mode==='bot'?'bg-gray-200 text-black':'bg-white/10 text-gray-400'}">VS BOT</button>
+                                <button onclick="GameManager.activeGame.setMode('pvp')" class="flex-1 py-1 rounded text-xs font-bold transition-colors ${this.mode==='pvp'?'bg-gray-200 text-black':'bg-white/10 text-gray-400'}">2 ИГРОКА</button>
+                            </div>` : ''}
+                            <div class="flex flex-col md:flex-row gap-6 w-full justify-center items-center">
+                                <div class="flex flex-col items-center p-4 bg-black/40 rounded-xl border border-white/5">
+                                    <div id="grid-p" class="btl-grid mb-4"></div>
+                                    <div class="flex flex-wrap gap-2 justify-center w-full max-w-[300px]">
+                                        <button onclick="GameManager.activeGame.toggleOrient()" class="btn-mobile bg-gray-600 hover:bg-gray-500 text-white flex-1 text-xs whitespace-nowrap">ПОВЕРНУТЬ (${this.orient==='h'?'ГОР':'ВЕРТ'})</button>
+                                        <button onclick="GameManager.activeGame.autoPlace()" class="btn-mobile bg-gray-600 hover:bg-gray-500 text-white flex-1 text-xs">АВТО</button>
+                                        <button onclick="GameManager.activeGame.undo()" class="btn-mobile bg-red-600/50 hover:bg-red-500/50 text-white w-full text-xs" ${this.shipsPlaced.length===0?'disabled opacity-50':''}>ОТМЕНИТЬ</button>
+                                    </div>
+                                </div>
+                                <div class="flex flex-col gap-2 items-center text-sm w-full md:w-auto">
+                                    <div class="text-gray-400 mb-2 uppercase tracking-wider text-xs">Осталось расставить:</div>
+                                    <div class="flex md:flex-col gap-2 flex-wrap justify-center">
+                                        ${[4,3,2,1].map(size => {
+                                            const total = this.fleet.filter(x=>x===size).length;
+                                            const placed = this.shipsPlaced.filter(s=>s.size===size).length;
+                                            const active = curShip === size;
+                                            return `<div class="flex items-center gap-2 p-2 rounded ${active?'bg-white/10 border border-white/30':'bg-white/5 border border-white/5'}">
+                                                <div class="flex gap-1">${Array(size).fill('<div class="w-4 h-4 bg-blue-500 rounded-sm"></div>').join('')}</div>
+                                                <span class="text-xs text-gray-300 font-bold ml-2">${total-placed} шт</span>
+                                            </div>`;
+                                        }).join('')}
+                                    </div>
+                                    ${this.shipsPlaced.length === this.fleet.length ? `<button onclick="GameManager.activeGame.handleStart()" class="mt-4 px-8 py-3 bg-gray-200 text-black font-bold rounded-xl animate-pulse w-full">${this.mode==='pvp' && this.curPlayer===1 ? 'ДАЛЕЕ' : 'В БОЙ!'}</button>` : ''}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                    const gp = document.getElementById('grid-p');
+                    this.activeBoard.forEach((v,i)=>{
+                        const d = document.createElement('div'); d.className = `btl-sq ${v===1?'ship':''}`;
+                        if(curShip > 0) { d.onpointerenter = () => this.preview(i, curShip, true); d.onpointerleave = () => this.preview(i, curShip, false); d.onclick = () => this.placeManual(i, curShip); }
+                        gp.appendChild(d);
+                    });
+                } else if (this.state === 'play') {
+                    this.container.innerHTML = `
+                        <div class="flex flex-col items-center w-full gap-4 select-none">
+                            <h3 class="font-orbitron font-bold text-xl text-red-400 animate-pulse tracking-widest">ОГОНЬ! ${this.mode==='pvp'?'(ИГРОК '+this.curPlayer+')':''}</h3>
+                            <div class="flex flex-col md:flex-row gap-4 md:gap-10 w-full justify-center items-center">
+                                <div class="flex flex-col items-center">
+                                    <span class="text-[10px] font-bold text-gray-300 mb-2 tracking-widest bg-black/50 px-4 py-1 rounded border border-white/20">ВАШ ФЛОТ</span>
+                                    <div id="grid-p" class="btl-grid"></div>
+                                </div>
+                                <div class="flex flex-col items-center">
+                                    <span class="text-[10px] font-bold text-red-400 mb-2 tracking-widest bg-black/50 px-4 py-1 rounded border border-red-500/30">РАДАР ВРАГА</span>
+                                    <div id="grid-e" class="btl-grid"></div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                    const gp = document.getElementById('grid-p'), ge = document.getElementById('grid-e');
+                    this.activeBoard.forEach((v,i)=>{ const d = document.createElement('div'); d.className = `btl-sq ${v===1?'ship':(v===2?'hit':(v===3?'miss':''))}`; gp.appendChild(d); });
+                    this.enemyBoard.forEach((v,i)=>{ const d = document.createElement('div'); d.className = `btl-sq ${v===2?'hit':(v===3?'miss':'')}`; d.onclick = () => this.playerAttack(i); ge.appendChild(d); });
+                }
+            }
+            setMode(m) { this.mode = m; this.activeBoard.fill(0); this.shipsPlaced = []; this.render(); }
+            handleStart() {
+                for(let i=0; i<100; i++) this.myShips[i] = this.activeBoard[i];
+                if (this.mode === 'pvp') { if (this.curPlayer === 1) { this.curPlayer = 2; this.shipsPlaced = []; this.passTarget = 'place'; this.state = 'pass'; } else { this.curPlayer = 1; this.passTarget = 'play'; this.state = 'pass'; } }
+                else {
+                    this.ships2.fill(0);
+                    this.fleet.forEach(s => { let placed = false; while(!placed){ const o = Math.random()>0.5?'h':'v', r = Math.floor(Math.random()*10), c = Math.floor(Math.random()*10); if(this.canPlace(this.ships2, r, c, s, o)){ for(let k=0; k<s; k++) this.ships2[(o==='v'?r+k:r)*10+(o==='h'?c+k:c)]=1; placed=true; } } });
+                    this.state = 'play'; AudioFX.win();
+                } this.render();
+            }
+            finishPass() { this.state = this.passTarget; this.render(); }
+            toggleOrient() { this.orient = this.orient === 'h' ? 'v' : 'h'; AudioFX.click(); this.render(); }
+            canPlace(b, r, c, s, o) {
+                for(let k=0; k<s; k++){ const nr = o==='v'?r+k:r, nc = o==='h'?c+k:c; if(nr>9||nc>9||b[nr*10+nc]===1) return false; for(let dr=-1; dr<=1; dr++) for(let dc=-1; dc<=1; dc++){ const cr=nr+dr, cc=nc+dc; if(cr>=0&&cr<10&&cc>=0&&cc<10 && b[cr*10+cc]===1) return false; } } return true;
+            }
+            preview(idx, size, show) { const r = Math.floor(idx/10), c = idx%10; const g = document.querySelectorAll('#grid-p .btl-sq'); const valid = this.canPlace(this.activeBoard, r, c, size, this.orient); g.forEach(el => { el.classList.remove('preview', 'invalid'); }); if(!show) return; for(let k=0; k<size; k++){ const nr = this.orient==='v'?r+k:r, nc = this.orient==='h'?c+k:c; if(nr<10 && nc<10) g[nr*10+nc].classList.add(valid?'preview':'invalid'); } }
+            placeManual(idx, size) { const r = Math.floor(idx/10), c = idx%10; if(!this.canPlace(this.activeBoard, r, c, size, this.orient)) { AudioFX.lose(); return; } const shipCells = []; for(let k=0; k<size; k++) { const idxPos = (this.orient==='v'?r+k:r)*10+(this.orient==='h'?c+k:c); this.activeBoard[idxPos] = 1; shipCells.push(idxPos); } this.shipsPlaced.push({ size, cells: shipCells }); AudioFX.click(); this.render(); }
+            undo() { if(this.shipsPlaced.length === 0) return; const last = this.shipsPlaced.pop(); last.cells.forEach(idx => this.activeBoard[idx] = 0); AudioFX.click(); this.render(); }
+            autoPlace() { this.activeBoard.fill(0); this.shipsPlaced = []; this.fleet.forEach(s => { let placed = false; while(!placed){ const o = Math.random()>0.5?'h':'v', r = Math.floor(Math.random()*10), c = Math.floor(Math.random()*10); if(this.canPlace(this.activeBoard, r, c, s, o)){ const cells = []; for(let k=0; k<s; k++) { const idx = (o==='v'?r+k:r)*10+(o==='h'?c+k:c); this.activeBoard[idx]=1; cells.push(idx); } this.shipsPlaced.push({size:s, cells}); placed=true; } } }); this.render(); }
+            playerAttack(idx) {
+                if(this.enemyBoard[idx] > 1 || this.state !== 'play') return;
+                const isHit = this.enemyShips[idx] === 1; this.enemyBoard[idx] = isHit ? 2 : 3; this.enemyShips[idx] = isHit ? 2 : 3;
+                if(isHit) { AudioFX.hit(); GameManager.updateScore(GameManager.score + 50); if(this.checkSunk(this.enemyShips, this.enemyBoard, idx)) { AudioFX.destroy(); GameManager.updateScore(GameManager.score + 100); if(!this.enemyShips.includes(1)) { this.endGame(`ИГРОК ${this.curPlayer} ПОБЕДИЛ!`); return; } } this.render(); }
+                else { AudioFX.click(); this.render(); setTimeout(() => { if (this.mode === 'pvp') { this.curPlayer = this.curPlayer === 1 ? 2 : 1; this.passTarget = 'play'; this.state = 'pass'; this.render(); } else { this.botAttack(); } }, 600); }
+            }
+            botAttack() {
+                if(this.state !== 'play') return; let target = -1; while(this.aiQueue.length > 0) { const pot = this.aiQueue.shift(); if(this.b1[pot] < 2) { target = pot; break; } } if(target === -1) { const valid = []; this.b1.forEach((v,i) => { if(v < 2) valid.push(i); }); if(valid.length === 0) return; target = valid[Math.floor(Math.random() * valid.length)]; }
+                const isHit = this.ships1[target] === 1; this.b1[target] = isHit ? 2 : 3; this.ships1[target] = isHit ? 2 : 3;
+                if(isHit) { AudioFX.hit(); if(this.checkSunk(this.ships1, this.b1, target)) { AudioFX.destroy(); this.aiQueue = []; if(!this.ships1.includes(1)) { this.endGame("ВРАГ ПОБЕДИЛ!"); return; } } else { const r = Math.floor(target/10), c = target%10; [[-1,0],[1,0],[0,-1],[0,1]].forEach(d => { const nr=r+d[0], nc=c+d[1], ni=nr*10+nc; if(nr>=0&&nr<10&&nc>=0&&nc<10 && this.b1[ni]<2) this.aiQueue.push(ni); }); } setTimeout(() => this.botAttack(), 600); } else { AudioFX.click(); } this.render();
+            }
+            checkSunk(realMap, visMap, idx) { const visited = new Set(); const ship = []; const q = [idx]; while(q.length){ const cur=q.shift(); if(visited.has(cur)) continue; visited.add(cur); ship.push(cur); [[-1,0],[1,0],[0,-1],[0,1]].forEach(d=>{ const nr=Math.floor(cur/10)+d[0], nc=(cur%10)+d[1], ni=nr*10+nc; if(nr>=0&&nr<10&&nc>=0&&nc<10 && (realMap[ni]===1||realMap[ni]===2)) q.push(ni); }); } if(ship.every(i => realMap[i]===2)){ ship.forEach(i => { for(let dr=-1; dr<=1; dr++) for(let dc=-1; dc<=1; dc++){ const nr=Math.floor(i/10)+dr, nc=(i%10)+dc, ni=nr*10+nc; if(nr>=0&&nr<10&&nc>=0&&nc<10 && visMap[ni]!==2) visMap[ni]=3; } }); return true; } return false; }
+            endGame(msg) { this.state = 'gameover'; this.render(); setTimeout(()=>{alert(msg); GameManager.backToLobby();}, 300); }
+        }
+
+        /* ================= TIC TAC TOE (UNTOUCHED) ================= */
+        class TicTacToeGame {
+            constructor(container) { this.container=container; this.b=Array(9).fill(null); this.turn='X'; this.vsBot=true; this.render(); }
+            render() {
+                this.container.innerHTML = `<div class="flex flex-col items-center gap-6 w-full"><div class="flex gap-4"><button id="tt-bot" class="px-4 py-2 text-xs font-bold rounded transition-colors ${this.vsBot?'bg-gray-200 text-black':'bg-white/10 text-gray-400'}">VS ИИ</button><button id="tt-pvp" class="px-4 py-2 text-xs font-bold rounded transition-colors ${!this.vsBot?'bg-gray-200 text-black':'bg-white/10 text-gray-400'}">2 ИГРОКА</button></div><div class="ttt-grid">${this.b.map((v,i)=>`<div onclick="GameManager.activeGame.move(${i})" class="glass-panel flex items-center justify-center text-5xl md:text-6xl font-black cursor-pointer hover:bg-white/10 pb-2 transition-colors text-white">${v||''}</div>`).join('')}</div><div class="text-xl font-bold uppercase tracking-widest">Ход: <span class="text-white">${this.turn}</span></div></div>`;
+                document.getElementById('tt-bot').onclick=()=>{this.vsBot=true; this.b.fill(null); this.turn='X'; this.render();}; document.getElementById('tt-pvp').onclick=()=>{this.vsBot=false; this.b.fill(null); this.turn='X'; this.render();};
+            }
+            move(i) { if(this.b[i]) return; this.b[i]=this.turn; AudioFX.play(400+(this.turn==='X'?100:200)); if(this.check()) return; this.turn=this.turn==='X'?'O':'X'; this.render(); if(this.vsBot && this.turn==='O') setTimeout(()=>this.bot(), 400); }
+            check() { const w=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]]; for(let c of w) if(this.b[c[0]] && this.b[c[0]]===this.b[c[1]] && this.b[c[0]]===this.b[c[2]]) { setTimeout(()=> {alert("ПОБЕДА "+this.b[c[0]]+"!"); GameManager.backToLobby();},100); return true; } if(!this.b.includes(null)) { setTimeout(()=> {alert("НИЧЬЯ!"); GameManager.backToLobby();},100); return true; } return false; }
+            bot() { const w=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]]; const fm=(p)=>{for(let l of w){const v=l.map(i=>this.b[i]);if(v.filter(v=>v===p).length===2&&v.includes(null))return l[v.indexOf(null)];}return -1;}; let m=fm('O'); if(m===-1)m=fm('X'); if(m===-1&&this.b[4]===null)m=4; if(m===-1){let av=this.b.map((v,i)=>v===null?i:null).filter(v=>v!==null);if(av.length)m=av[Math.floor(Math.random()*av.length)];} if(m!==-1)this.move(m); }
+        }
+
+        /* ================= TETRIS (UNTOUCHED) ================= */
+        class TetrisGame {
+            constructor(container) { this.container = container; this.grid = Array(20).fill().map(()=>Array(10).fill(0)); this.shapes = [[[1,1,1,1]], [[1,1],[1,1]], [[0,1,0],[1,1,1]], [[1,0,0],[1,1,1]], [[0,0,1],[1,1,1]], [[1,1,0],[0,1,1]], [[0,1,1],[1,1,0]]]; this.colors = ['','cyan','yellow','purple','blue','orange','green','red']; this.score = 0; this.running = true; this.resetPiece(); this.render(); this.lastTime = 0; this.dropCounter = 0; this.dropInterval = 1000; this.keyHandler = (e) => { if(e.key==='ArrowLeft') this.move(-1); if(e.key==='ArrowRight') this.move(1); if(e.key==='ArrowDown') this.drop(); if(e.key==='ArrowUp') this.rotate(); }; window.addEventListener('keydown', this.keyHandler); this.loop(); }
+            render() { this.container.innerHTML = `<div class="flex flex-col items-center"><div id="tetris-board" class="tetris-grid shadow-2xl"></div><div class="grid grid-cols-3 gap-2 mt-4 w-full max-w-[200px]"><button class="btn-mobile bg-white/10 col-start-1" onpointerdown="GameManager.activeGame.move(-1)">&larr;</button><button class="btn-mobile bg-white/10 col-start-2" onpointerdown="GameManager.activeGame.rotate()">&#8635;</button><button class="btn-mobile bg-white/10 col-start-3" onpointerdown="GameManager.activeGame.move(1)">&rarr;</button><button class="btn-mobile bg-white/10 col-start-2" onpointerdown="GameManager.activeGame.drop()">&darr;</button></div></div>`; this.drawGrid(); }
+            resetPiece() { const typeId = Math.floor(Math.random() * this.shapes.length); this.piece = { matrix: this.shapes[typeId], pos: {x: 3, y: 0}, val: typeId + 1 }; if(this.collide()) { this.running = false; alert("ИГРА ОКОНЧЕНА!"); GameManager.backToLobby(); } }
+            drawGrid() { const b = document.getElementById('tetris-board'); if(!b) return; let html = ''; for(let y=0; y<20; y++) { for(let x=0; x<10; x++) { let val = this.grid[y][x]; if(this.piece && y >= this.piece.pos.y && y < this.piece.pos.y + this.piece.matrix.length && x >= this.piece.pos.x && x < this.piece.pos.x + this.piece.matrix[0].length) { if(this.piece.matrix[y-this.piece.pos.y][x-this.piece.pos.x]) val = this.piece.val; } html += `<div class="tetris-cell" style="background:${val?this.colors[val]:'#000'}; box-shadow:${val?'inset 0 0 5px rgba(0,0,0,0.5)':''}"></div>`; } } b.innerHTML = html; }
+            collide() { const m = this.piece.matrix, p = this.piece.pos; for(let y=0; y<m.length; ++y) { for(let x=0; x<m[y].length; ++x) { if(m[y][x] !== 0 && (this.grid[y + p.y] && this.grid[y + p.y][x + p.x]) !== 0) return true; } } return false; }
+            merge() { this.piece.matrix.forEach((row, y) => { row.forEach((val, x) => { if(val!==0) this.grid[y + this.piece.pos.y][x + this.piece.pos.x] = this.piece.val; }); }); }
+            rotate() { const m = this.piece.matrix; const n = m[0].length; const rot = Array(n).fill().map(()=>Array(m.length).fill(0)); for(let y=0; y<m.length; ++y) for(let x=0; x<n; ++x) rot[x][m.length-1-y] = m[y][x]; const old = this.piece.matrix; this.piece.matrix = rot; if(this.collide()) this.piece.matrix = old; else { AudioFX.click(); this.drawGrid(); } }
+            move(dir) { this.piece.pos.x += dir; if(this.collide()) this.piece.pos.x -= dir; else this.drawGrid(); }
+            drop() { this.piece.pos.y++; if(this.collide()) { this.piece.pos.y--; this.merge(); this.resetPiece(); this.sweep(); } this.dropCounter = 0; this.drawGrid(); }
+            sweep() { let rC = 0; outer: for(let y=19; y>=0; --y) { for(let x=0; x<10; ++x) if(this.grid[y][x] === 0) continue outer; const row = this.grid.splice(y, 1)[0].fill(0); this.grid.unshift(row); ++y; rC++; } if(rC > 0) { this.score += rC * 100; GameManager.updateScore(this.score); AudioFX.win(); this.dropInterval = Math.max(100, this.dropInterval - 50); } }
+            loop(time=0) { if(!this.running) return; const dt = time - this.lastTime; this.lastTime = time; this.dropCounter += dt; if(this.dropCounter > this.dropInterval) this.drop(); requestAnimationFrame((t)=>this.loop(t)); }
+            destroy() { this.running=false; window.removeEventListener('keydown', this.keyHandler); }
+        }
+
+        /* ================= ANTISTRESS (UNTOUCHED) ================= */
+        class AntistressGame {
+            constructor(container) { this.container = container; this.score = 0; this.container.innerHTML = `<div class="w-full h-[500px] relative overflow-hidden bg-gradient-to-b from-gray-800/20 to-gray-900/20 rounded-xl" id="as-board"></div>`; this.board = document.getElementById('as-board'); this.interval = setInterval(()=>this.spawn(), 300); }
+            spawn() { const b = document.createElement('div'); const size = 30 + Math.random()*50; b.className = 'bubble absolute'; b.style.width = size+'px'; b.style.height = size+'px'; b.style.left = (Math.random()*(this.board.clientWidth-size))+'px'; b.style.top = (Math.random()*(this.board.clientHeight-size))+'px'; b.onpointerdown = () => { if(b.classList.contains('popped')) return; b.classList.add('popped'); AudioFX.pop(); this.score++; GameManager.updateScore(this.score); setTimeout(()=>b.remove(), 200); }; this.board.appendChild(b); setTimeout(()=>{ if(this.board.contains(b)) b.remove(); }, 3000 + Math.random()*2000); }
+            destroy() { clearInterval(this.interval); }
+        }
+
+        /* ================= MEMORY (UNTOUCHED) ================= */
+        class MemoryGame {
+            constructor(container) { this.container=container; const i=['🍎','🍌','🍒','🥑','🍔','🍕','🍦','🍩']; this.cards=[...i,...i].sort(()=>Math.random()-0.5); this.f=[]; this.m=[]; this.render(); }
+            render() { this.container.innerHTML=`<div class="grid grid-cols-4 gap-3 md:gap-4 max-w-[400px] mx-auto">${this.cards.map((v,i)=>`<div onclick="GameManager.activeGame.flip(${i})" class="w-16 h-16 md:w-20 md:h-20 glass-panel flex items-center justify-center text-3xl cursor-pointer transition-all ${this.m.includes(i)||this.f.includes(i)?'bg-gray-200 text-black rotate-y-180':'hover:bg-white/10'}">${this.m.includes(i)||this.f.includes(i)?v:''}</div>`).join('')}</div>`; }
+            flip(i) { if(this.f.length<2 && !this.f.includes(i) && !this.m.includes(i)){ AudioFX.click(); this.f.push(i); this.render(); if(this.f.length===2){ if(this.cards[this.f[0]]===this.cards[this.f[1]]){ AudioFX.win(); this.m.push(...this.f); this.f=[]; GameManager.updateScore(this.m.length/2 * 10); if(this.m.length===this.cards.length) setTimeout(()=>alert("ПОБЕДА!"), 300); } else { AudioFX.lose(); setTimeout(()=>{this.f=[];this.render();},800); } } } }
+        }
+
+        window.onload = () => GameManager.init();
+    </script>
+</body>
+</html>
